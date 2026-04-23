@@ -1,0 +1,27 @@
+{
+  "name": "resume-agent",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview",
+    "selftest:r6:ui": "node scripts/r6-ui-selftest.mjs",
+    "selftest:r6:upload": "node scripts/r6-ui-upload-selftest.mjs",
+    "selftest:r7": "node scripts/r7-selftest.mjs",
+    "selftest:r8:backend": "node scripts/r8-backend-e2e-check.mjs"
+  },
+  "dependencies": {
+    "vue": "^3.5.32"
+  },
+  "devDependencies": {
+    "@types/node": "^24.12.2",
+    "@vitejs/plugin-vue": "^6.0.6",
+    "@vue/tsconfig": "^0.9.1",
+    "playwright": "^1.55.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.9",
+    "vue-tsc": "^3.2.7"
+  }
+}

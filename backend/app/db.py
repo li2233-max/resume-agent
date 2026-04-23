@@ -1,0 +1,65 @@
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Generator
+
+from .config import settings
+
+
+def _sqlite_path_from_url(database_url: str) -> Path:
+    prefix = "sqlite:///"
+    if not database_url.startswith(prefix):
+        raise ValueError("DATABASE_URL must start with sqlite:/// for R1 baseline")
+    raw_path = database_url[len(prefix) :]
+    return Path(raw_path)
+
+
+def init_database() -> None:
+    db_path = _sqlite_path_from_url(settings.database_url)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS analysis_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                jd_text TEXT NOT NULL,
+                resume_text TEXT,
+                request_payload TEXT NOT NULL,
+                response_payload TEXT,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            """
+        )
+        _ensure_analysis_record_columns(conn)
+        conn.commit()
+
+
+def _ensure_analysis_record_columns(conn: sqlite3.Connection) -> None:
+    rows = conn.execute("PRAGMA table_info(analysis_records);").fetchall()
+    existing = {row[1] for row in rows}
+    alters = [
+        ("candidate_name", "TEXT"),
+        ("role_title", "TEXT"),
+        ("overall_score", "INTEGER"),
+        ("trace_id", "TEXT"),
+    ]
+    for column, col_type in alters:
+        if column in existing:
+            continue
+        conn.execute(f"ALTER TABLE analysis_records ADD COLUMN {column} {col_type};")
+
+
+@contextmanager
+def get_connection() -> Generator[sqlite3.Connection, None, None]:
+    db_path = _sqlite_path_from_url(settings.database_url)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.row_factory = sqlite3.Row
+        yield conn
+    finally:
+        conn.close()
