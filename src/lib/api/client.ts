@@ -1,9 +1,12 @@
 import type {
   AnalyzeApiResponse,
+  BatchAnalyzeRequest,
+  BatchAnalyzeResponse,
   AnalyzeRequest,
   HealthResponse,
   JDParseApiResponse,
   HistoryResponse,
+  WorkflowRunStateResponse,
   ResumeParseApiResponse,
   JDTemplateResponse,
 } from './types'
@@ -75,6 +78,41 @@ export const apiClient = {
 
   getHistoryDetail(recordId: number) {
     return request<AnalyzeApiResponse>(`/api/v1/history/${recordId}`)
+  },
+
+  updateReview(
+    recordId: number,
+    payload: { review_status: string; reviewer?: string | null; review_note?: string | null },
+  ) {
+    return request<AnalyzeApiResponse>(`/api/v1/history/${recordId}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  getWorkflowRun(traceId: string) {
+    return request<WorkflowRunStateResponse>(`/api/v1/runs/${traceId}`)
+  },
+
+  rerunWorkflow(traceId: string) {
+    return request<AnalyzeApiResponse>(`/api/v1/runs/${traceId}/rerun`, {
+      method: 'POST',
+    })
+  },
+
+  createBatch(payload: BatchAnalyzeRequest) {
+    return request<BatchAnalyzeResponse>('/api/v1/batches', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+  },
+
+  getBatch(batchId: string, params: { sort_by?: string; review_status?: string } = {}) {
+    const search = new URLSearchParams()
+    if (params.sort_by) search.set('sort_by', params.sort_by)
+    if (params.review_status) search.set('review_status', params.review_status)
+    const query = search.toString()
+    return request<BatchAnalyzeResponse>(`/api/v1/batches/${batchId}${query ? `?${query}` : ''}`)
   },
 
   getJDTemplates() {

@@ -10,7 +10,13 @@
     "selftest:r6:ui": "node scripts/r6-ui-selftest.mjs",
     "selftest:r6:upload": "node scripts/r6-ui-upload-selftest.mjs",
     "selftest:r7": "node scripts/r7-selftest.mjs",
-    "selftest:r8:backend": "node scripts/r8-backend-e2e-check.mjs"
+    "selftest:r8:backend": "node scripts/r8-backend-e2e-check.mjs",
+    "selftest:r9": "node scripts/r9-workflow-selftest.mjs",
+    "selftest:r10": "node scripts/r10-phase-workflow-selftest.mjs",
+    "selftest:r11": "node scripts/r11-routing-retry-selftest.mjs",
+    "selftest:r13": "node scripts/r13-review-selftest.mjs",
+    "selftest:r14": "node scripts/r14-batch-selftest.mjs",
+    "selftest:r15": "node scripts/r15-run-state-selftest.mjs"
   },
   "dependencies": {
     "vue": "^3.5.32"

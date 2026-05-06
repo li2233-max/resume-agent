@@ -48,6 +48,17 @@ async function runUiFlow() {
       throw new Error(`Invalid score value: ${scoreValue}`)
     }
 
+    await page.getByText('LangGraph 简历初筛工作流').waitFor({ timeout: 10_000 })
+    const workflowChipCount = await page.locator('.workflow-steps span').count()
+    if (workflowChipCount < 5) {
+      throw new Error(`Workflow chip count too small: ${workflowChipCount}`)
+    }
+    await page.getByText('运行状态').waitFor({ timeout: 10_000 })
+    const phaseCount = await page.locator('.phase-item').count()
+    if (phaseCount < 5) {
+      throw new Error(`Workflow phase count too small: ${phaseCount}`)
+    }
+
     await page.getByRole('button', { name: '风险点' }).click()
     const risksCount = await page.locator('.tab-content li').count()
     if (risksCount < 1) {
@@ -65,6 +76,8 @@ async function runUiFlow() {
           frontendUrl: FRONTEND_URL,
           backendUrl: BACKEND_URL,
           score,
+          workflowChipCount,
+          phaseCount,
           risksCount,
         },
         null,

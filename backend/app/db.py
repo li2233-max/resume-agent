@@ -34,6 +34,59 @@ def init_database() -> None:
             );
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS workflow_runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                trace_id TEXT NOT NULL UNIQUE,
+                source_trace_id TEXT,
+                status TEXT NOT NULL,
+                current_node TEXT,
+                current_phase TEXT,
+                checkpoint TEXT NOT NULL,
+                retry_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                request_payload TEXT NOT NULL,
+                response_payload TEXT,
+                state_snapshot TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS batch_jobs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                batch_id TEXT NOT NULL UNIQUE,
+                jd_text TEXT NOT NULL,
+                status TEXT NOT NULL,
+                total_count INTEGER NOT NULL DEFAULT 0,
+                completed_count INTEGER NOT NULL DEFAULT 0,
+                failed_count INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS batch_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                batch_id TEXT NOT NULL,
+                item_index INTEGER NOT NULL,
+                candidate_name TEXT,
+                record_id INTEGER,
+                trace_id TEXT,
+                overall_score INTEGER,
+                review_status TEXT,
+                status TEXT NOT NULL,
+                error_message TEXT,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            """
+        )
         _ensure_analysis_record_columns(conn)
         conn.commit()
 
@@ -46,6 +99,10 @@ def _ensure_analysis_record_columns(conn: sqlite3.Connection) -> None:
         ("role_title", "TEXT"),
         ("overall_score", "INTEGER"),
         ("trace_id", "TEXT"),
+        ("review_status", "TEXT"),
+        ("reviewer", "TEXT"),
+        ("review_note", "TEXT"),
+        ("reviewed_at", "TEXT"),
     ]
     for column, col_type in alters:
         if column in existing:

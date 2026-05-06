@@ -20,7 +20,20 @@ class DimensionScores(BaseModel):
     education: Optional[int] = Field(default=None, ge=0, le=100)
 
 
+class WorkflowPhase(BaseModel):
+    key: str
+    name: str
+    status: str
+    steps: List[str] = Field(default_factory=list)
+    summary: Optional[str] = None
+    error: Optional[str] = None
+    failure_type: Optional[str] = None
+    retry_count: int = 0
+    routed_to: Optional[str] = None
+
+
 class AnalyzeResponse(BaseModel):
+    record_id: Optional[int] = None
     candidate_summary: Optional[str] = None
     overall_score: Optional[int] = Field(default=None, ge=0, le=100)
     dimension_scores: DimensionScores = Field(default_factory=DimensionScores)
@@ -31,6 +44,16 @@ class AnalyzeResponse(BaseModel):
     model_used: bool = False
     model_provider: Optional[str] = None
     fallback_reason: Optional[str] = None
+    failure_type: Optional[str] = None
+    retry_count: int = 0
+    routed_to: Optional[str] = None
+    workflow_name: Optional[str] = None
+    workflow_steps: List[str] = Field(default_factory=list)
+    workflow_phases: List[WorkflowPhase] = Field(default_factory=list)
+    review_status: str = "pending_review"
+    reviewer: Optional[str] = None
+    review_note: Optional[str] = None
+    reviewed_at: Optional[str] = None
     trace_id: str
 
 
@@ -53,12 +76,79 @@ class HistoryItem(BaseModel):
     role_title: Optional[str] = None
     overall_score: Optional[int] = Field(default=None, ge=0, le=100)
     status: str
+    review_status: str = "pending_review"
+    reviewer: Optional[str] = None
+    review_note: Optional[str] = None
+    reviewed_at: Optional[str] = None
     trace_id: Optional[str] = None
     created_at: str
 
 
 class HistoryResponse(BaseModel):
     items: List[HistoryItem]
+
+
+class ReviewUpdateRequest(BaseModel):
+    review_status: str
+    reviewer: Optional[str] = None
+    review_note: Optional[str] = None
+
+
+class BatchResumeInput(BaseModel):
+    candidate_name: Optional[str] = None
+    resume_text: str = Field(min_length=1, description="raw resume text")
+
+
+class BatchAnalyzeRequest(BaseModel):
+    jd_text: str = Field(min_length=1, description="raw JD text")
+    resumes: List[BatchResumeInput] = Field(min_length=1, max_length=20)
+
+
+class BatchItem(BaseModel):
+    id: int
+    batch_id: str
+    item_index: int
+    candidate_name: Optional[str] = None
+    record_id: Optional[int] = None
+    trace_id: Optional[str] = None
+    overall_score: Optional[int] = Field(default=None, ge=0, le=100)
+    review_status: str = "pending_review"
+    status: str
+    error_message: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
+class BatchJob(BaseModel):
+    batch_id: str
+    status: str
+    total_count: int
+    completed_count: int
+    failed_count: int
+    created_at: str
+    updated_at: str
+
+
+class BatchAnalyzeResponse(BaseModel):
+    job: BatchJob
+    items: List[BatchItem]
+
+
+class WorkflowRunState(BaseModel):
+    trace_id: str
+    source_trace_id: Optional[str] = None
+    status: str
+    current_node: Optional[str] = None
+    current_phase: Optional[str] = None
+    checkpoint: str
+    retry_count: int = 0
+    last_error: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
+class WorkflowRunStateResponse(BaseModel):
+    run: WorkflowRunState
 
 
 class JDTemplateItem(BaseModel):

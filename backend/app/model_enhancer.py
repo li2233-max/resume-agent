@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import re
+import socket
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -20,6 +22,9 @@ class EnhanceResult:
     model_name: Optional[str] = None
     model_provider: Optional[str] = None
     fallback_reason: Optional[str] = None
+    failure_type: Optional[str] = None
+    retry_count: int = 0
+    routed_to: Optional[str] = None
 
 
 def enhance_report_with_model(
@@ -34,20 +39,37 @@ def enhance_report_with_model(
             report=base_report,
             model_used=False,
             model_provider=settings.model_provider.lower().strip(),
+            routed_to="finalize_response",
         )
 
     provider = settings.model_provider.lower().strip()
-    try:
-        if provider == "deepseek":
-            content = _call_deepseek(jd, resume, score, base_report)
-            parsed = _parse_model_report(content)
-            return EnhanceResult(
-                report=parsed,
-                model_used=True,
-                model_name=settings.deepseek_model,
-                model_provider=provider,
-            )
-        if provider == "ollama":
+    if provider not in {"deepseek", "ollama"}:
+        return EnhanceResult(
+            report=base_report,
+            model_used=False,
+            model_provider=provider,
+            fallback_reason=f"unsupported provider: {provider}",
+            failure_type="unsupported_provider",
+            routed_to="fallback_to_rules",
+        )
+
+    attempts = max(1, settings.model_retry_max + 1)
+    last_error: Exception | None = None
+    retry_count = 0
+    for attempt in range(attempts):
+        try:
+            if provider == "deepseek":
+                content = _call_deepseek(jd, resume, score, base_report)
+                parsed = _parse_model_report(content)
+                return EnhanceResult(
+                    report=parsed,
+                    model_used=True,
+                    model_name=settings.deepseek_model,
+                    model_provider=provider,
+                    retry_count=retry_count,
+                    routed_to="finalize_response",
+                )
+
             content = _call_ollama(jd, resume, score, base_report)
             parsed = _parse_model_report(content)
             return EnhanceResult(
@@ -55,20 +77,27 @@ def enhance_report_with_model(
                 model_used=True,
                 model_name=settings.ollama_model,
                 model_provider=provider,
+                retry_count=retry_count,
+                routed_to="finalize_response",
             )
-    except Exception as exc:
-        return EnhanceResult(
-            report=base_report,
-            model_used=False,
-            model_provider=provider,
-            fallback_reason=_sanitize_reason(exc),
-        )
+        except Exception as exc:
+            last_error = exc
+            failure_type = _classify_failure(exc)
+            should_retry = _is_retryable_failure(failure_type) and attempt < attempts - 1
+            if not should_retry:
+                break
+            retry_count += 1
+            time.sleep(max(0, settings.model_retry_backoff_ms) / 1000)
 
+    failure_type = _classify_failure(last_error) if last_error else "model_failure"
     return EnhanceResult(
         report=base_report,
         model_used=False,
         model_provider=provider,
-        fallback_reason=f"unsupported provider: {provider}",
+        fallback_reason=_sanitize_reason(last_error) if last_error else "model request failed",
+        failure_type=failure_type,
+        retry_count=retry_count,
+        routed_to="fallback_to_rules",
     )
 
 
@@ -123,6 +152,8 @@ def _post_json(url: str, payload: dict, headers: dict) -> dict:
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="ignore")
         raise RuntimeError(f"model request failed: {exc.code} {detail}") from exc
+    except (urllib.error.URLError, TimeoutError, socket.timeout) as exc:
+        raise RuntimeError(f"temporary network failure: {exc}") from exc
 
 
 def _system_prompt() -> str:
@@ -209,3 +240,22 @@ def _sanitize_reason(exc: Exception) -> str:
     if len(message) > 140:
         message = f"{message[:140].rstrip()}..."
     return message
+
+
+def _classify_failure(exc: Exception | None) -> str:
+    if exc is None:
+        return "model_failure"
+    message = str(exc).lower()
+    if "api_key" in message or "401" in message or "403" in message:
+        return "configuration_error"
+    if "429" in message or "500" in message or "502" in message or "503" in message or "504" in message:
+        return "temporary_network_failure"
+    if "temporary network failure" in message or "timed out" in message or "timeout" in message:
+        return "temporary_network_failure"
+    if "json" in message or "does not contain json" in message:
+        return "model_output_invalid"
+    return "model_failure"
+
+
+def _is_retryable_failure(failure_type: str) -> bool:
+    return failure_type in {"temporary_network_failure", "model_output_invalid", "model_failure"}

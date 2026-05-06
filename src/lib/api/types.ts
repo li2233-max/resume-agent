@@ -19,7 +19,20 @@ export interface DimensionScores {
   education?: number | null
 }
 
+export interface WorkflowPhase {
+  key: string
+  name: string
+  status: string
+  steps: string[]
+  summary?: string | null
+  error?: string | null
+  failure_type?: string | null
+  retry_count?: number
+  routed_to?: string | null
+}
+
 export interface AnalyzeResponseData {
+  record_id?: number | null
   candidate_summary?: string | null
   overall_score?: number | null
   dimension_scores: DimensionScores
@@ -30,6 +43,16 @@ export interface AnalyzeResponseData {
   model_used?: boolean
   model_provider?: string | null
   fallback_reason?: string | null
+  failure_type?: string | null
+  retry_count?: number
+  routed_to?: string | null
+  workflow_name?: string | null
+  workflow_steps?: string[]
+  workflow_phases?: WorkflowPhase[]
+  review_status?: string
+  reviewer?: string | null
+  review_note?: string | null
+  reviewed_at?: string | null
   trace_id: string
 }
 
@@ -52,12 +75,73 @@ export interface HistoryItem {
   role_title?: string | null
   overall_score?: number | null
   status: string
+  review_status?: string
+  reviewer?: string | null
+  review_note?: string | null
+  reviewed_at?: string | null
   trace_id?: string | null
   created_at: string
 }
 
 export interface HistoryResponse {
   items: HistoryItem[]
+}
+
+export interface WorkflowRunState {
+  trace_id: string
+  source_trace_id?: string | null
+  status: string
+  current_node?: string | null
+  current_phase?: string | null
+  checkpoint: string
+  retry_count: number
+  last_error?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface WorkflowRunStateResponse {
+  run: WorkflowRunState
+}
+
+export interface BatchResumeInput {
+  candidate_name?: string | null
+  resume_text: string
+}
+
+export interface BatchAnalyzeRequest {
+  jd_text: string
+  resumes: BatchResumeInput[]
+}
+
+export interface BatchItem {
+  id: number
+  batch_id: string
+  item_index: number
+  candidate_name?: string | null
+  record_id?: number | null
+  trace_id?: string | null
+  overall_score?: number | null
+  review_status: string
+  status: string
+  error_message?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface BatchJob {
+  batch_id: string
+  status: string
+  total_count: number
+  completed_count: number
+  failed_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface BatchAnalyzeResponse {
+  job: BatchJob
+  items: BatchItem[]
 }
 
 export interface JDTemplateItem {
